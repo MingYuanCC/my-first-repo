@@ -2,10 +2,38 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>我的 Web 工具</title>
+    <title>文档问答</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 760px; margin: 40px auto; padding: 20px; }
+        h1 { color: #333; }
+        textarea { width: 100%; height: 80px; font-size: 16px; padding: 10px; box-sizing: border-box; }
+        button { margin-top: 10px; padding: 10px 24px; font-size: 16px; cursor: pointer; }
+        .answer { margin-top: 20px; padding: 15px; background: #f5f5f5; border-radius: 8px; line-height: 1.7; }
+        .sources { color: #666; font-size: 14px; margin-top: 10px; }
+    </style>
 </head>
 <body>
-    <h1>欢迎使用我的工具</h1>
-    <p>这是一个基于 FastAPI 的简单 Web 应用，已经成功部署到公网。</p>
+    <h1>文档问答</h1>
+    <p>输入问题，系统会从 faq.txt 里找答案</p>
+    <textarea id="q" placeholder="例如：散列表怎么解决冲突？"></textarea>
+    <br>
+    <button onclick="ask()">提问</button>
+    <div id="result"></div>
+
+    <script>
+    async function ask() {
+        const q = document.getElementById('q').value;
+        const result = document.getElementById('result');
+        result.innerHTML = '<p>思考中...</p>';
+        const resp = await fetch('/ask', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({question: q})
+        });
+        const data = await resp.json();
+        result.innerHTML = '<div class="answer"><strong>答案：</strong>' + data.answer +
+            '<div class="sources">出处：' + data.sources.join(', ') + '</div></div>';
+    }
+    </script>
 </body>
 </html>
