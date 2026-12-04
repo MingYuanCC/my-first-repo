@@ -1,39 +1,87 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <title>文档问答</title>
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 760px; margin: 40px auto; padding: 20px; }
-        h1 { color: #333; }
-        textarea { width: 100%; height: 80px; font-size: 16px; padding: 10px; box-sizing: border-box; }
-        button { margin-top: 10px; padding: 10px 24px; font-size: 16px; cursor: pointer; }
-        .answer { margin-top: 20px; padding: 15px; background: #f5f5f5; border-radius: 8px; line-height: 1.7; }
-        .sources { color: #666; font-size: 14px; margin-top: 10px; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文档问答助手</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft YaHei", Arial, sans-serif; background: #f5f6f8; }
+  header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 18px; }
+  button { cursor: pointer; font-family: inherit; }
+  .new-btn { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 6px 14px; font-size: 14px; }
+  #chat { max-width: 720px; margin: 20px auto; padding: 0 16px 100px; }
+  .msg { margin: 14px 0; }
+  .msg.user { text-align: right; }
+  .bubble { display: inline-block; max-width: 80%; text-align: left; padding: 12px 16px; border-radius: 14px; line-height: 1.7; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+  .msg.user .bubble { background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+  .msg.bot .bubble { background: #fff; color: #222; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }
+  .src { font-size: 12px; color: #888; margin-top: 6px; }
+  #bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e5e7eb; padding: 12px; display: flex; gap: 10px; justify-content: center; }
+  #q { width: min(600px, 70vw); padding: 12px; font-size: 15px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; }
+  #send { padding: 0 24px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 15px; }
+</style>
 </head>
 <body>
-    <h1>文档问答</h1>
-    <p>输入问题，系统会从 faq.txt 里找答案</p>
-    <textarea id="q" placeholder="例如：散列表怎么解决冲突？"></textarea>
-    <br>
-    <button onclick="ask()">提问</button>
-    <div id="result"></div>
-
-    <script>
-    async function ask() {
-        const q = document.getElementById('q').value;
-        const result = document.getElementById('result');
-        result.innerHTML = '<p>思考中...</p>';
-        const resp = await fetch('/ask', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({question: q})
-        });
-        const data = await resp.json();
-        result.innerHTML = '<div class="answer"><strong>答案：</strong>' + data.answer +
-            '<div class="sources">出处：' + data.sources.join(', ') + '</div></div>';
-    }
-    </script>
+<header>
+  <h1>文档问答助手</h1>
+  <button class="new-btn" onclick="newChat()">新对话</button>
+</header>
+<div id="chat">
+  <div class="msg bot"><div class="bubble">你好！我是基于课程设计文档的问答助手。问我问题吧，比如：散列表怎么解决冲突？</div></div>
+</div>
+<div id="bar">
+  <input id="q" placeholder="输入你的问题，回车发送" onkeydown="if(event.key==='Enter') send()">
+  <button id="send" onclick="send()">发送</button>
+</div>
+<script>
+var sid = '';
+function newChat() {
+  sid = '';
+  document.getElementById('chat').innerHTML = '<div class="msg bot"><div class="bubble">新对话已开始，请问你想问什么？</div></div>';
+}
+function addMsg(role, text, sources) {
+  var div = document.createElement('div');
+  div.className = 'msg ' + role;
+  var bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  div.appendChild(bubble);
+  if (sources && sources.length) {
+    var s = document.createElement('div');
+    s.className = 'src';
+    s.textContent = '出处：' + sources.join('、');
+    div.appendChild(s);
+  }
+  document.getElementById('chat').appendChild(div);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+async function send() {
+  var input = document.getElementById('q');
+  var q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  addMsg('user', q);
+  var tip = document.createElement('div');
+  tip.className = 'msg bot';
+  tip.innerHTML = '<div class="bubble">思考中...</div>';
+  document.getElementById('chat').appendChild(tip);
+  try {
+    var resp = await fetch('/ask', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question: q, session_id: sid})
+    });
+    var data = await resp.json();
+    sid = data.session_id || sid;
+    tip.remove();
+    addMsg('bot', data.answer, data.sources);
+  } catch (e) {
+    tip.remove();
+    addMsg('bot', '出错了：' + e);
+  }
+}
+</script>
 </body>
 </html>
